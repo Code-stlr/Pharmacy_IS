@@ -1,7 +1,7 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from datetime import timedelta
-from django.db.models import Sum
+from django.db.models import Sum, Min, Max
 from django.utils import timezone
 from rest_framework import serializers
 from .models import Allergy, Branch, MAIN_BRANCH_CODE, Category, Supplier, Doctor, Patient, Medication, DrugBatch, Prescription, PrescriptionLine, DispensingTransaction
@@ -105,12 +105,13 @@ class StockSerializer(serializers.ModelSerializer):
     expired_quantity = serializers.IntegerField(read_only=True)
     batches = serializers.SerializerMethodField()
     unsafe_for_patient = serializers.SerializerMethodField()
+    other_branches = serializers.SerializerMethodField()
 
     class Meta:
         model = Medication
         fields = ["id", "name", "strength", "dosage_form", "active_ingredient", "requires_prescription",
                   "total_stock", "min_price", "max_price", "nearest_expiry", "stock_value", "expired_quantity",
-                  "batches", "unsafe_for_patient"]
+                  "batches", "unsafe_for_patient", "other_branches"]
 
     def get_batches(self, obj) -> list:
         today = timezone.localdate()
@@ -131,9 +132,54 @@ class StockSerializer(serializers.ModelSerializer):
                            "unit_price": str(batch.unit_price), "received_on": batch.received_on.isoformat(),
                            "expires_on": batch.expires_on.isoformat(), "status": status})
         return result
+    def get_other_branches(self, obj):
+        current_branch = self.context.get("operating_branch")
 
+        if current_branch is None:
+            return []
+
+        today = timezone.localdate()
+
+        stock = (
+            DrugBatch.objects.filter(
+                medication=obj,
+                branch__is_active=True,
+                received_on__lte=today,
+                expires_on__gt=today,
+                stock_quantity__gt=0,
+            )
+            .exclude(branch=current_branch)
+            .values("branch_id", "branch__name")
+            .annotate(
+                total_stock=Sum("stock_quantity"),
+                min_price=Min("unit_price"),
+                max_price=Max("unit_price"),
+            )
+            .order_by("branch__name")
+        )
+
+        result = [
+            {
+                "branch_id": item["branch_id"],
+                "branch_name": item["branch__name"],
+                "total_stock": item["total_stock"],
+                "min_price": item["min_price"],
+                "max_price": item["max_price"],
+            }
+            for item in stock
+        ]
+
+        return OtherBranchStockSerializer(result, many=True).data
     def get_unsafe_for_patient(self, obj) -> bool:
         return any(k.lower() in obj.active_ingredient.lower() for k in self.context.get("allergy_keywords", []) if k)
+
+
+class OtherBranchStockSerializer(serializers.Serializer):
+    branch_id = serializers.IntegerField()
+    branch_name = serializers.CharField()
+    total_stock = serializers.IntegerField()
+    min_price = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
+    max_price = serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
 
 
 class LineSerializer(ValidatedModelSerializer):

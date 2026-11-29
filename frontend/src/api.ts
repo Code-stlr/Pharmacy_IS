@@ -26,23 +26,37 @@ export async function api(
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (branchId !== undefined) headers["X-Pharmacy-Branch"] = String(branchId);
+
+  if (branchId !== undefined) {
+    headers["X-Pharmacy-Branch"] = String(branchId);
+  }
+
   try {
     if (method !== "GET") {
-      const res = await fetch("/api/auth/csrf/", {
+      const csrfRes = await fetch("/api/auth/csrf/", {
         credentials: "same-origin",
       });
-      if (!res.ok) throw new ApiError("offline");
-      headers["X-CSRFToken"] = (await res.json()).csrfToken;
+
+      if (!csrfRes.ok) throw new ApiError("offline");
+
+      headers["X-CSRFToken"] = (await csrfRes.json()).csrfToken;
     }
+
     const res = await fetch("/api/" + path, {
       method,
       credentials: "same-origin",
       headers,
       ...(data === undefined ? {} : { body: JSON.stringify(data) }),
     });
+
     const body = await res.json().catch(() => ({}));
-    if (!res.ok)
+
+    if (!res.ok) {
+      console.error("API error:", {
+        status: res.status,
+        body,
+      });
+
       throw new ApiError(
         typeof body.code === "string"
           ? body.code
@@ -53,9 +67,14 @@ export async function api(
               : "validation",
         Object.keys(body),
       );
+    }
+
     return body;
   } catch (error) {
+    console.error("API error:", error);
+
     if (error instanceof ApiError) throw error;
+
     throw new ApiError("offline");
   }
 }

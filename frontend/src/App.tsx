@@ -538,6 +538,20 @@ export default function App() {
                 </TextField>
               )}
               {page === "stock" && (
+                <Button
+                  variant={stockFilter === "low" ? "contained" : "outlined"}
+                  color="warning"
+                  onClick={() => setStockFilter(stockFilter === "low" ? "" : "low")}
+                >
+                  {t("lowStockAlert")}
+                  {" ("}
+                  {(data.stock || []).filter(
+                    (item) => Number(item.total_stock || 0) < 20,
+                  ).length}
+                  {")"}
+                </Button>
+              )}
+              {page === "stock" && (
                 <TextField
                   size="small"
                   select

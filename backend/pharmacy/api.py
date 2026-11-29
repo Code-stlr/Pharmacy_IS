@@ -14,7 +14,10 @@ from .branches import audit_patient, operating_branch, role
 from .models import Allergy, Branch, Category, Supplier, Doctor, Patient, Medication, DrugBatch, Prescription, DispensingTransaction
 from .serializers import LOW_STOCK_THRESHOLD, EXPIRY_WARNING_DAYS, AllergySerializer, BranchSerializer, StockSerializer, CategorySerializer, SupplierSerializer, DoctorSerializer, PatientSerializer, MedicationSerializer, BatchSerializer, PrescriptionSerializer, DispensingSerializer
 from .services import dispense
-
+import logging
+from pathlib import Path
+from rest_framework.decorators import action
+from rest_framework import status
 
 class DomainPermission(BasePermission):
     def has_permission(self, request, view):
@@ -208,6 +211,56 @@ class AllergyViewSet(ResourceViewSet):
     queryset = Allergy.objects.all().order_by("name")
     serializer_class = AllergySerializer
     search_fields = ["name", "ingredient_keyword"]
+
+
+
+class StockRequestViewSet(viewsets.ViewSet):
+    permission_classes = [DomainPermission]
+    http_method_names = ["post", "head", "options"]
+
+    def create(self, request):
+        medication_id = request.data.get("medication_id")
+        target_branch_id = request.data.get("target_branch_id")
+        current_branch = getattr(request, "operating_branch", None)
+
+        if current_branch is None:
+            raise ValidationError({"detail": "No active branch selected."})
+
+        medication = get_object_or_404(
+            Medication,
+            pk=medication_id,
+            is_active=True,
+        )
+        target_branch = get_object_or_404(
+            Branch,
+            pk=target_branch_id,
+            is_active=True,
+        )
+
+        if target_branch.pk == current_branch.pk:
+            raise ValidationError({"detail": "Cannot request stock from your own branch."})
+
+        log_path = Path("/app/logs/requests.log")
+
+        with log_path.open("a", encoding="utf-8") as log:
+            log.write(
+                f"[{timezone.localtime().isoformat()}]\n"
+                f"Medication: {medication.name}\n"
+                f"From: {current_branch.name} ({current_branch.code})\n"
+                f"To: {target_branch.name} ({target_branch.code})\n"
+                f"Status: Pending\n"
+                f"{'-' * 40}\n"
+            )
+
+        return Response(
+            {
+                "message": "Request pended successfully.",
+                "medication": medication.name,
+                "target_branch": target_branch.name,
+                "status": "Pending",
+            },
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class StockViewSet(ResourceViewSet):

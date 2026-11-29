@@ -28,6 +28,11 @@ for prefix, view in [("patients", api.PatientViewSet), ("allergies", api.Allergy
     router.register(prefix, view)
 router.register("stock", api.StockViewSet, basename="stock")
 router.register("branches", api.BranchListViewSet, basename="branches")
+router.register(
+    "stock-requests",
+    api.StockRequestViewSet,
+    basename="stock-requests",
+)
 
 for prefix, view in [('users', admin_api.AdminUserViewSet), ('branches', admin_api.AdminBranchViewSet), ('categories', admin_api.AdminCategoryViewSet), ('suppliers', admin_api.AdminSupplierViewSet), ('doctors', admin_api.AdminDoctorViewSet), ('medications', admin_api.AdminMedicationViewSet), ('patients', admin_api.AdminPatientViewSet)]:
     router.register('admin/' + prefix, view, basename='admin-' + prefix)

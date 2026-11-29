@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Button, Chip } from "@mui/material";
 import type { RecordData } from "./api";
+import { api } from "./api";
 import Icon from "./Icon";
 const columns: Record<string, string[]> = {
   patients: ["full_name", "reference", "date_of_birth", "phone", "allergy_names"],
@@ -247,6 +248,70 @@ export default function RecordList({
                           />
                         </p>
                       ))}
+                    </div>
+                  </details>
+                )}
+                {resource === "stock" && Array.isArray(row.other_branches) && (
+                  <details className="line-details">
+                    <summary>
+                      {t("otherBranches")} · {row.other_branches.length}
+                    </summary>
+                    <div>
+                      {row.other_branches.length === 0 ? (
+                        <p>{t("noOtherBranchStock")}</p>
+                      ) : (
+                        
+                      row.other_branches.map((branch: RecordData) => (
+                        <div
+                          key={branch.branch_id}
+                          style={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: "12px",
+                            flexWrap: "wrap",
+                            marginBottom: "8px",
+                          }}
+                        >
+                          <span>
+                            <strong>{branch.branch_name}</strong>
+                            {" · "}
+                            {t("total_stock")}: {branch.total_stock}
+                            {" · "}
+                            {t("min_price")}: {value(branch, "min_price")}
+                            {" · "}
+                            {t("max_price")}: {value(branch, "max_price")}
+                          </span>
+
+                          <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={async () => {
+                              try {
+                                const result = await api("stock-requests/", "POST", {
+                                  medication_id: row.id,
+                                  target_branch_id: branch.branch_id,
+                                });
+
+                                alert(
+                                  `${result.message}\nMedication: ${result.medication}\nFrom: ${branch.branch_name}\nStatus: ${result.status}`,
+                                );
+                              } catch (error) {
+                                    console.error("Stock request error:", error);
+
+                                    if (error instanceof Error) {
+                                      alert(`Request failed: ${error.message}`);
+                                    } else {
+                                      alert("Request failed: Unknown error");
+                                    }
+                                  }
+                            }}
+                          >
+                            {t("requestStock")}
+                          </Button>
+                        </div>
+                      ))
+                      )}
                     </div>
                   </details>
                 )}
