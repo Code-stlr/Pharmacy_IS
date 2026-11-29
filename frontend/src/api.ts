@@ -1,5 +1,6 @@
+import { neonHeaders } from "./neon";
 export type RecordData = { id: number; [key: string]: any };
-export type Branch = { id: number; code: string; name: string; is_active: boolean };
+export type Branch = { id: number; code: string; name: string; is_active: boolean; address?: string; latitude?: string | number | null; longitude?: string | number | null };
 export type User = {
   id: number;
   username: string;
@@ -32,6 +33,7 @@ export async function api(
   }
 
   try {
+    Object.assign(headers, await neonHeaders());
     if (method !== "GET") {
       const csrfRes = await fetch("/api/auth/csrf/", {
         credentials: "same-origin",
@@ -62,7 +64,7 @@ export async function api(
           ? body.code
           : res.status === 429
             ? "rateLimited"
-            : res.status === 403
+            : res.status === 403 || res.status === 401
               ? "unauthorized"
               : "validation",
         Object.keys(body),

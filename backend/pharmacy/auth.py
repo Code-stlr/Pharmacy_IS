@@ -1,4 +1,7 @@
+import time
 from uuid import uuid4
+from django.conf import settings
+from django.core.cache import cache
 from django.contrib.auth import authenticate, login, logout, get_user_model
 from django.contrib.auth.models import Group
 from django.contrib.auth.password_validation import validate_password
@@ -61,11 +64,22 @@ class ProfileSerializer(serializers.Serializer):
 
 
 class PhoneSerializer(serializers.Serializer):
-    phone = serializers.CharField(max_length=32, allow_blank=True)
+    phone = serializers.CharField(max_length=32, allow_blank=True, required=False)
+    preferred_branch = serializers.PrimaryKeyRelatedField(queryset=Branch.objects.filter(is_active=True), required=False, allow_null=True)
 
 
 class BranchSelection(serializers.Serializer):
     branch = serializers.PrimaryKeyRelatedField(queryset=Branch.objects.filter(is_active=True))
+
+
+def login_keys(username):
+    name = username.strip().lower()
+    return "login-fails:" + name, "login-lock:" + name
+
+
+def locked_response(seconds):
+    seconds = max(1, int(seconds))
+    return Response({"code": "login_locked", "retry_after": seconds}, status=429, headers={"Retry-After": str(seconds)})
 
 
 @method_decorator(csrf_protect, name="dispatch")
@@ -74,11 +88,30 @@ class LoginView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [AnonRateThrottle]
     def post(self, request):
+        if settings.NEON_AUTH_URL:
+            return Response({"code": "use_neon_auth"}, status=410)
         data = Credentials(data=request.data)
         data.is_valid(raise_exception=True)
+        fails_key, lock_key = login_keys(data.validated_data["username"])
+        locked_until = cache.get(lock_key)
+        if locked_until:
+            # Blocked: do not even check the password, so the lock cannot be used to guess it.
+            return locked_response(locked_until - time.time())
         user = authenticate(request, **data.validated_data)
         if not user:
+            # Counted for unknown usernames too, so the response never reveals whether an account exists.
+            cache.add(fails_key, 0, settings.LOGIN_LOCK_SECONDS)
+            try:
+                fails = cache.incr(fails_key)
+            except ValueError:
+                cache.set(fails_key, 1, settings.LOGIN_LOCK_SECONDS)
+                fails = 1
+            if fails >= settings.LOGIN_MAX_ATTEMPTS:
+                cache.set(lock_key, time.time() + settings.LOGIN_LOCK_SECONDS, settings.LOGIN_LOCK_SECONDS)
+                cache.delete(fails_key)
+                return locked_response(settings.LOGIN_LOCK_SECONDS)
             return Response({"code": "invalid_credentials"}, status=400)
+        cache.delete(fails_key)
         login(request, user)
         return Response(identity(request, user))
 
@@ -89,6 +122,8 @@ class RegisterView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [AnonRateThrottle]
     def post(self, request):
+        if settings.NEON_AUTH_URL:
+            return Response({"code": "use_neon_auth"}, status=410)
         data = Registration(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
@@ -137,6 +172,8 @@ class MeView(APIView):
     def get(self, request):
         return Response(identity(request, request.user))
     def patch(self, request):
+        if settings.NEON_AUTH_URL and "email" in request.data and request.data["email"] != request.user.email:
+            return Response({"code": "email_managed_by_neon"}, status=400)
         data = ProfileSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         for key, value in data.validated_data.items():
@@ -155,7 +192,7 @@ class MyPatientView(APIView):
         if not patient:
             return Response({"code": "not_found"}, status=404)
         # Patient users cannot alter identity, ownership or clinician-entered allergy notes.
-        if set(request.data) - {"phone"}:
+        if set(request.data) - {"phone", "preferred_branch"}:
             return Response({"code": "forbidden_fields"}, status=400)
         serializer = PatientSerializer(patient, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
