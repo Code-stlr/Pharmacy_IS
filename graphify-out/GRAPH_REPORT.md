@@ -42,11 +42,11 @@
 
 ## Surprising Connections (you probably didn't know these)
 - `Atomic Rx/OTC dispensing` --references--> `dispense()`  [EXTRACTED]
-  docs/database.md → backend/pharmacy/services.py
+  docs/database.md → src/backend/pharmacy/services.py
 - `React/Django/PostgreSQL architecture` --references--> `App()`  [EXTRACTED]
-  docs/architecture.md → frontend/src/App.tsx
+  docs/architecture.md → src/frontend/src/App.tsx
 - `React HTML entry point` --conceptually_related_to--> `App()`  [INFERRED]
-  frontend/index.html → frontend/src/App.tsx
+  src/frontend/index.html → src/frontend/src/App.tsx
 
 ## Import Cycles
 - None detected.

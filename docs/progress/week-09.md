@@ -8,8 +8,8 @@ Search, as defined in semester_mvp_project_plan.md.
 
 ## Actual evidence now available
 
-- `../../backend/pharmacy/api.py`
-- `../../frontend/e2e/`
+- `../../src/backend/pharmacy/api.py`
+- `../../src/frontend/e2e/`
 
 Patient, medication and prescription search exist with positive and empty-state tests. Database task criteria can also be shown using the ERD/migration.
 

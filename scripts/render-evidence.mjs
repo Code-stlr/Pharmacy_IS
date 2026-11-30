@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 const root=path.resolve(import.meta.dirname,'..');
-const {chromium}=await import(pathToFileURL(path.join(root,'frontend/node_modules/playwright/index.mjs')));
+const {chromium}=await import(pathToFileURL(path.join(root,'src/frontend/node_modules/playwright/index.mjs')));
 const out=path.join(root,'.build/evidence-previews');
 await fs.mkdir(out,{recursive:true});
 const browser=await chromium.launch();

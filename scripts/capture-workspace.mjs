@@ -3,7 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 const root = path.resolve(import.meta.dirname, "..");
 const { chromium } = await import(
-  pathToFileURL(path.join(root, "frontend/node_modules/playwright/index.mjs"))
+  pathToFileURL(path.join(root, "src/frontend/node_modules/playwright/index.mjs"))
 );
 const out = path.resolve(root, process.argv[2] || ".build/design-review");
 const base = process.env.PLAYWRIGHT_BASE_URL || "http://localhost:8080";

@@ -13,7 +13,9 @@ services:
       timeout: 5s
       retries: 10
   backend:
-    build: ./backend
+    build:
+      context: .
+      dockerfile: src/backend/Dockerfile
     env_file: ${PHARMACY_ENV_FILE:-.env}
     environment:
       POSTGRES_HOST: db
@@ -21,11 +23,18 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health/', timeout=5)"]
+      interval: 5s
+      timeout: 6s
+      start_period: 30s
+      retries: 12
   frontend:
-    build: ./frontend
+    build: ./src/frontend
     ports:
       - "127.0.0.1:8081:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
 volumes:
   postgres_data:

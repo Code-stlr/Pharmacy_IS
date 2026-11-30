@@ -10,7 +10,7 @@ Database design, as defined in semester_mvp_project_plan.md.
 
 - `database.md`
 - `diagrams/domain-erd.svg`
-- `../../backend/pharmacy/migrations/0001_initial.py`
+- `../../src/backend/pharmacy/migrations/0001_initial.py`
 
 Nine domain entities plus User, PK/FK/cardinality export and reproducible migration now exist. Original SQLite prototype is preserved.
 

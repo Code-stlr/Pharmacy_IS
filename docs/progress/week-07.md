@@ -8,7 +8,7 @@ Validation and profiles, as defined in semester_mvp_project_plan.md.
 
 ## Actual evidence now available
 
-- `../../backend/pharmacy/test_workflows.py`
+- `../../src/backend/pharmacy/test_workflows.py`
 - `verification/demo-runbook.md`
 
 Account editing, scoped history, server validation and browser demonstrations exist. Team attestation attendance is not verified here.

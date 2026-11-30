@@ -1,4 +1,6 @@
 from io import StringIO
+import os
+import secrets
 from unittest.mock import patch
 from uuid import uuid4
 from django.contrib.auth import get_user_model
@@ -12,6 +14,11 @@ from .models import Branch, NeonIdentity, UserBranch
 
 @override_settings(NEON_AUTH_URL="https://auth.example.test/neondb/auth")
 class DemoStaffTests(TestCase):
+    def setUp(self):
+        environment = patch.dict(os.environ, {"DEMO_PASSWORD": secrets.token_urlsafe(24)})
+        environment.start()
+        self.addCleanup(environment.stop)
+
     @classmethod
     def setUpTestData(cls):
         with connection.cursor() as cursor:
@@ -69,3 +76,10 @@ class DemoStaffTests(TestCase):
         with self.assertRaises(CommandError):
             self.run_seed()
         self.assertEqual(NeonIdentity.objects.count(), 0)
+
+    def test_missing_password_refuses_to_create_managed_or_pharmacy_accounts(self):
+        with patch.dict(os.environ, {"DEMO_PASSWORD": ""}):
+            with self.assertRaises(CommandError):
+                self.run_seed()
+        self.assertFalse(NeonIdentity.objects.exists())
+        self.assertFalse(get_user_model().objects.exists())

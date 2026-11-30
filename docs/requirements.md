@@ -32,7 +32,7 @@ Build and demonstrate by Week 15 a three-language pharmacy web application that 
 | FR08 | Profile and history | User edits own account; patient reads own prescription and dispensing history |
 | FR09 | Search | Positive and empty-result searches across patients, medications and prescriptions |
 | FR10 | Localization | All application-owned UI labels and error summaries switch among en/kk/ru |
-| FR11 | Dedicated admin panel | Week 11 pending: admin-only route, user/catalog CRUD and destructive confirmation |
+| FR11 | Dedicated admin panel | Implemented admin-only route, user/catalog CRUD and destructive confirmation; see admin API and tests |
 
 ## Nonfunctional acceptance criteria
 
@@ -44,4 +44,4 @@ Build and demonstrate by Week 15 a three-language pharmacy web application that 
 
 ## Scope boundaries
 
-This is an educational prototype. Allergy notes do not provide automated clinical screening. Billing, insurance, e-prescribing, refills, returns and clinical certification are outside this scope. VPS production hardening remains Phase 9. A course phase number is not a course week.
+This is an educational prototype. Configured ingredient-keyword allergy checks are limited and do not provide clinical decision support. Billing, insurance, e-prescribing, refills, returns and clinical certification are outside this scope. Backup/restore and hosted-demo verification remain the agreed final preparation task. A course phase number is not a course week.

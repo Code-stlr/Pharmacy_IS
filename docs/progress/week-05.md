@@ -8,8 +8,8 @@ Authentication, as defined in semester_mvp_project_plan.md.
 
 ## Actual evidence now available
 
-- `../../backend/pharmacy/auth.py`
-- `../../backend/pharmacy/api.py`
+- `../../src/backend/pharmacy/auth.py`
+- `../../src/backend/pharmacy/api.py`
 
 Session registration/login/logout, password hashing, CSRF and role/ownership tests now exist.
 

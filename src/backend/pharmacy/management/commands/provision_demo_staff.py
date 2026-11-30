@@ -5,6 +5,7 @@ bootstrap, using Better Auth's installed password hasher. Never expose it as a w
 It grants pharmacy roles only, not Neon Auth administration privileges.
 """
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -13,12 +14,12 @@ from uuid import uuid4
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.contrib.auth.password_validation import validate_password
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from pharmacy.branches import role
 from pharmacy.models import Branch, NeonIdentity, UserBranch
 
-DEMO_PASSWORD = "Demo-Pharmacy-2026!"
 STAFF = [
     ("admin@toppharmacy.com", "Demo Admin", "Admin", None),
     ("aidaemp001_main@toppharmacy.com", "Aida", "Pharmacist", "MAIN"),
@@ -33,15 +34,15 @@ STAFF = [
 
 
 def password_hashes(count):
-    root = Path(__file__).resolve().parents[4]
+    root = Path(__file__).resolve().parents[5]
     node = shutil.which("node")
     if not node:
-        raise CommandError("Install Node and run npm ci in frontend before provisioning.")
+        raise CommandError("Install Node and run npm ci in src/frontend before provisioning.")
     result = subprocess.run([node, str(root / "scripts/hash_neon_passwords.mjs")],
-                            input=json.dumps({"password": DEMO_PASSWORD, "count": count}),
+                            input=json.dumps({"password": os.environ.get("DEMO_PASSWORD", ""), "count": count}),
                             capture_output=True, text=True, timeout=60)
     if result.returncode:
-        raise CommandError("Better Auth password hashing failed. Run npm ci in frontend and check the installed SDK.")
+        raise CommandError("Better Auth password hashing failed. Run npm ci in src/frontend and check the installed SDK.")
     hashes = json.loads(result.stdout)
     if len(hashes) != count or any(not isinstance(value, str) or not value for value in hashes):
         raise CommandError("Invalid Better Auth hash output.")
@@ -52,12 +53,16 @@ class Command(BaseCommand):
     help = "Provision the nine owner-approved public demo staff logins, preserving existing accounts and passwords."
 
     def add_arguments(self, parser):
-        parser.add_argument("--shared-demo", action="store_true", help="Explicitly create accounts with the documented public demo password.")
+        parser.add_argument("--shared-demo", action="store_true", help="Explicitly provision fictional staff accounts using your private DEMO_PASSWORD.")
 
     @transaction.atomic
     def handle(self, *args, **options):
         if not options["shared_demo"] or not settings.NEON_AUTH_URL:
             raise CommandError("This seed requires Neon Auth and explicit --shared-demo. Use fictional demo data only.")
+        password = os.environ.get("DEMO_PASSWORD", "")
+        if not password:
+            raise CommandError("Set DEMO_PASSWORD to a strong demo-only password.")
+        validate_password(password)
         # Serialize operator runs; the same transaction includes both managed and pharmacy rows.
         with connection.cursor() as cursor:
             cursor.execute("SELECT pg_advisory_xact_lock(74201892)")

@@ -2,6 +2,8 @@
 
 Updated 30 November 2026 for the end-term report.
 
+The repository cleanup on the same date used Codex to draft English, Russian and Kazakh README versions and the start guide, move application code under `src/`, update paths and remove the hardcoded shared demo password from the current source. New demo accounts now require a privately supplied `DEMO_PASSWORD`. The allergy seed catalog is stored in `seed/`. Existing database credentials and records were not changed, and Git history was not rewritten. Validation of this cleanup is recorded in [repository checks](docs/repository-checks.md).
+
 ## Tools and scope
 
 Codex assisted with scope and architecture planning, the React/Django scaffold, models, migrations and fictional seeds, authentication and permissions, transactional dispensing, branch workflows, translations, tests and documentation. It also helped with the Neon database/authentication integration and subsequent signup, account-deletion and loading changes. Ehsan directed these tasks and approved the scope and architecture. Work committed as `MrEhsan` belongs to Ehsan's assisted workflow.
@@ -14,7 +16,7 @@ Ehsan recalls possible brief use of Antigravity, but has not identified a specif
 
 Ehsan confirmed on 30 November that he personally reviewed every feature he committed. This does not establish another member's review or authorship. Team roles describe responsibility, while commit authors and linked artifacts provide contribution evidence.
 
-The report and diagrams were checked against `backend/pharmacy/models.py`, API routes, branch/role rules and the dispensing service. The ER diagrams distinguish application foreign keys from the logical Neon identity link. The use-case diagram excludes the stock-request prototype, which currently has no persistent request model or stock movement.
+The report and diagrams were checked against `src/backend/pharmacy/models.py`, API routes, branch/role rules and the dispensing service. The ER diagrams distinguish application foreign keys from the logical Neon identity link. The use-case diagram excludes the stock-request prototype, which currently has no persistent request model or stock movement.
 
 ## Automated and browser checks
 

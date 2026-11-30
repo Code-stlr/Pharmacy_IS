@@ -1,6 +1,6 @@
 # PostgreSQL database
 
-PostgreSQL is the application database. Schema: `backend/pharmacy/models.py`; executable migrations: `backend/pharmacy/migrations/`. Develop the schema through versioned Django migrations.
+PostgreSQL is the application database. Schema: `src/backend/pharmacy/models.py`; executable migrations: `src/backend/pharmacy/migrations/`. Develop the schema through versioned Django migrations.
 
 ## Use Windows PostgreSQL with the Docker app
 
@@ -50,7 +50,7 @@ See [ERD](diagrams/domain-erd.md).
 
 ## Transactional dispensing rules
 
-`backend/pharmacy/services.py` executes validation and writes in one database transaction, locks the prescription, line and batch, and verifies the batch belongs to the active branch. It rejects inactive/expired/future-issued prescriptions and expired/inactive medication, caps cumulative dispensing across all branches at the prescribed quantity, decrements the supplying branch’s stock, and preserves the transaction price. Partial dispensing is supported by multiple transactions referencing the same line. Prescription status becomes completed when all lines are fulfilled. A batch expiring today is considered unavailable; batches not yet received are also rejected.
+`src/backend/pharmacy/services.py` executes validation and writes in one database transaction, locks the prescription, line and batch, and verifies the batch belongs to the active branch. It rejects inactive/expired/future-issued prescriptions and expired/inactive medication, caps cumulative dispensing across all branches at the prescribed quantity, decrements the supplying branch’s stock, and preserves the transaction price. Partial dispensing is supported by multiple transactions referencing the same line. Prescription status becomes completed when all lines are fulfilled. A batch expiring today is considered unavailable; batches not yet received are also rejected.
 
 These cross-record and concurrency rules are enforced by the dispensing service, not by the schema alone. `POST /api/dispensings/` uses that service and requires Admin or Pharmacist membership. Stock cannot be edited through the API after a batch is created, and transactions cannot be changed or deleted. Direct ORM writes must not be treated as a safe dispensing workflow. Allergy notes remain documentation, not an automated clinical decision engine.
 

@@ -1,6 +1,6 @@
 # Pharmacy IS entity relationship diagrams
 
-Updated 2026-11-30 from `backend/pharmacy/models.py` and the Django migrations. The two views describe one application schema. PK = primary key, FK = foreign key, UK = unique key. The diagrams select fields for readability; the models contain the full definitions.
+Updated 2026-11-30 from `src/backend/pharmacy/models.py` and the Django migrations. The two views describe one application schema. PK = primary key, FK = foreign key, UK = unique key. The diagrams select fields for readability; the models contain the full definitions.
 
 ## Prescriptions, inventory and dispensing
 

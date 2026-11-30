@@ -4,15 +4,15 @@
 
 Start the stack following the root README, then run `docker compose exec backend python manage.py seed_demo`.
 
-To create the shared fictional accounts on localhost, run:
+Set your private `DEMO_PASSWORD` in `.env` before starting the containers. To create fictional accounts on localhost, run:
 
 ```powershell
-docker compose exec backend python manage.py create_demo_users --shared-demo
+docker compose exec backend python manage.py create_demo_users
 ```
 
-The command creates missing accounts with the public team demo password `Demo-Pharmacy-2026!`. Run the seed command first so the new patient account can link to the fictional `DEMO-P001` patient. Existing accounts keep their passwords and roles. Public registration creates Patient accounts only. Use the admin panel to assign a pharmacist to an active branch.
+The command creates missing accounts using `DEMO_PASSWORD` from the container environment. Run the seed command first so the new patient account can link to the fictional `DEMO-P001` patient. Existing accounts keep their passwords and roles. Public registration creates Patient accounts only. Use the admin panel to assign a pharmacist to an active branch.
 
-To choose a custom password for newly created demo accounts, pass `DEMO_PASSWORD` to the command without `--shared-demo`. Open http://localhost:8081.
+Open http://localhost:8081. The old `--shared-demo` flag is accepted for compatibility but no longer supplies a password. Follow the [start guide](getting-started.md) for a fresh setup.
 
 ## Role behavior
 
@@ -75,7 +75,7 @@ Search uses `?search=...`. Look up a patient by exact `?reference=...` and filte
 
 ## Localization
 
-`frontend/src/locales.ts` contains parallel dictionaries for all application-owned labels, notices, state messages and validation summaries. Resource data, names and free-text directions are stored as entered. Language preference is persisted locally. Backend rule failures return stable codes that the UI translates; raw backend validation messages are not rendered. Native browser validation remains browser-controlled. Fluent-speaker review of Kazakh/Russian is still required.
+`src/frontend/src/locales.ts` contains parallel dictionaries for all application-owned labels, notices, state messages and validation summaries. Resource data, names and free-text directions are stored as entered. Language preference is persisted locally. Backend rule failures return stable codes that the UI translates; raw backend validation messages are not rendered. Native browser validation remains browser-controlled. Fluent-speaker review of Kazakh/Russian is still required.
 
 ## Verification
 
@@ -84,7 +84,7 @@ docker compose exec backend python -m pytest -p no:cacheprovider
 docker compose exec backend python manage.py spectacular --validate --fail-on-warn --file /tmp/schema.yml
 ```
 
-From `frontend/`, run `npm test`, `npm run build`, and `npx playwright install chromium`. Set `DEMO_PASSWORD` to the local demo password and run `npx playwright test` against the running app. Browser tests create fictional records and consume a few demo stock units; seeds intentionally do not reset them.
+From `src/frontend/`, run `npm test`, `npm run build`, and `npx playwright install chromium`. Set `DEMO_PASSWORD` to the local demo password and run `npx playwright test` against the running app. Browser tests create fictional records and consume a few demo stock units; seeds intentionally do not reset them.
 
 The application currently loads complete small resource lists for dropdowns and search screens. Pagination, large-data optimization, clinical allergy/interaction checking, idempotent retries and production operations remain future work. Submit dispensing once and verify history before retrying an uncertain network result.
 
@@ -96,16 +96,16 @@ From the repository root:
 
 ```powershell
 python -m venv .venv
-./.venv/Scripts/python -m pip install -r backend/requirements.txt
-cd backend
-../.venv/Scripts/python manage.py migrate
-../.venv/Scripts/python manage.py runserver
+./.venv/Scripts/python -m pip install -r src/backend/requirements.txt
+cd src/backend
+../../.venv/Scripts/python manage.py migrate
+../../.venv/Scripts/python manage.py runserver
 ```
 
 In another terminal:
 
 ```powershell
-cd frontend
+cd src/frontend
 npm ci
 npm run dev
 ```

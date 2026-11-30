@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
-const sdk = require.resolve("@neon/auth", { paths: [fileURLToPath(new URL("../frontend/", import.meta.url))] });
+const sdk = require.resolve("@neon/auth", { paths: [fileURLToPath(new URL("../src/frontend/", import.meta.url))] });
 const cryptoPath = require.resolve("better-auth/crypto", { paths: [dirname(sdk)] });
 const { hashPassword, verifyPassword } = await import(pathToFileURL(cryptoPath).href);
 let input = "";

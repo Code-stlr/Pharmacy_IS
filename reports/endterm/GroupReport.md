@@ -105,11 +105,13 @@ Captures: 30 November 2026, hosted demo, fictional training data.
 
 Docker Desktop with Linux containers and Compose v2, and Git. Images use Python 3.14, Node 24 and PostgreSQL 17.
 
+Set a private `DEMO_PASSWORD` in your ignored `.env` before starting the current checkout. The screenshot uses the legacy `--shared-demo` flag, which remains compatible but no longer supplies a password.
+
 ![Setup and start commands](../../docs/screenshots/endterm-setup.png)
 
 Open http://localhost:8081. These steps describe a fresh local clone with the default PostgreSQL container and legacy demo logins. Do not copy the team's private environment file. Neon email/Google sign-in needs the separate managed configuration in docs/neon-auth.md; external search providers need their own optional API keys.
 
-Local demo IDs: `patient_demo`, `pharmacist_demo`, `admin_demo`. Public fictional demo password: `Demo-Pharmacy-2026!`. For managed staff demo logins, see [DEMO_ACCOUNTS.md](../../DEMO_ACCOUNTS.md).
+Local demo IDs: `patient_demo`, `pharmacist_demo`, `admin_demo`. Each new local account uses your private `DEMO_PASSWORD` from `.env`. For managed staff demo logins, see [DEMO_ACCOUNTS.md](../../DEMO_ACCOUNTS.md).
 
 ## 7. AI use and testing
 

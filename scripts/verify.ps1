@@ -21,7 +21,7 @@ try {
     Invoke-Checked docker ($compose + @('exec', '-T', '-e', "DEMO_PASSWORD=$DemoPassword", 'backend', 'python', 'manage.py', 'create_demo_users'))
     $health = Invoke-RestMethod 'http://localhost:8181/api/health/'
     if ($health.status -ne 'ok') { throw 'Database readiness failed.' }
-    Push-Location frontend
+    Push-Location src/frontend
     try {
         Invoke-Checked npm.cmd @('ci')
         Invoke-Checked npm.cmd @('test')

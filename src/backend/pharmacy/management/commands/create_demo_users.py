@@ -13,12 +13,12 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument(
             "--shared-demo", action="store_true",
-            help="Use the public team demo password on a local fictional database.",
+            help="Compatibility flag for older instructions; DEMO_PASSWORD is still required.",
         )
 
     @transaction.atomic
     def handle(self, *args, **options):
-        password = "Demo-Pharmacy-2026!" if options["shared_demo"] else os.environ.get("DEMO_PASSWORD", "")
+        password = os.environ.get("DEMO_PASSWORD", "")
         if not password:
             raise CommandError("Set DEMO_PASSWORD to a strong demo-only password.")
         validate_password(password)

@@ -1,5 +1,7 @@
 from datetime import date, timedelta
 from decimal import Decimal
+import json
+from pathlib import Path
 from django.contrib.auth import get_user_model
 from django.contrib.auth.hashers import make_password
 from django.core.management.base import BaseCommand, CommandError
@@ -21,8 +23,9 @@ class Command(BaseCommand):
         main, _ = Branch.objects.get_or_create(code=MAIN_BRANCH_CODE, defaults={"name": "Main Branch"})
         category, _ = Category.objects.get_or_create(name="Demo medicines")
         patient, _ = Patient.objects.get_or_create(reference="DEMO-P001", defaults={"full_name": "Demo Patient One", "date_of_birth": date(2000, 1, 1), "allergy_notes": "", "preferred_branch": main})
-        for name, keyword in [("Penicillin", "penicillin"), ("Aspirin", "acetylsalicylic"), ("Ibuprofen", "ibuprofen"), ("Lactose", "lactose"), ("Sulfonamides", "sulfa")]:
-            Allergy.objects.get_or_create(name=name, defaults={"ingredient_keyword": keyword})
+        seed_path = Path(__file__).resolve().parents[5] / "seed" / "allergies.json"
+        for allergy in json.loads(seed_path.read_text(encoding="utf-8")):
+            Allergy.objects.get_or_create(name=allergy["name"], defaults={"ingredient_keyword": allergy["ingredient_keyword"]})
         doctor, _ = Doctor.objects.get_or_create(license_number="DEMO-DOCTOR-001", defaults={"full_name": "Demo Doctor"})
         supplier, _ = Supplier.objects.get_or_create(name="Demo Supplier")
         medication, _ = Medication.objects.get_or_create(name="Demo Prescription Medicine", strength="10 mg", dosage_form="tablet", defaults={"category": category, "active_ingredient": "Fictional ingredient A", "unit": "tablet", "requires_prescription": True})

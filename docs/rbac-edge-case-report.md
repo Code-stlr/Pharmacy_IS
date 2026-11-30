@@ -1,7 +1,7 @@
 # Report: 5 failing RBAC edge-case browser tests (W13-01)
 
 **Author:** Daulet Yerdos (ID: 24B031730), Testing, Analytics & Integration  
-**File:** `frontend/e2e/rbac-edge-cases.spec.ts` (Playwright, 15 tests)
+**File:** `src/frontend/e2e/rbac-edge-cases.spec.ts` (Playwright, 15 tests)
 
 ## Problem
 

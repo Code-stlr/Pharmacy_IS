@@ -10,7 +10,7 @@ Approve the project architecture and establish an executable foundation.
 
 - Approved the project scope, stack, ownership, definition of done, and Git workflow.
 - Preserved the SQLite prototype at its original path, SHA-256 `3B29DE2E27319E161B8222945CF5986839C383CD44D6CDD8DEDBC149DE9F9301`.
-- Added the frontend/backend scaffold, local deployment configuration, and foundation tests.
+- Added the src/frontend/backend scaffold, local deployment configuration, and foundation tests.
 
 ## Contribution and AI use
 
@@ -20,7 +20,7 @@ Ehsan Bali directed requirements and architecture decisions. Codex generated the
 
 - Approved plan commit: `91336c2`.
 - Foundation branch: `ehsan/foundation`; use its foundation commit for implementation evidence.
-- Source: `backend/`, `frontend/`, `docker-compose.yml`, and `README.md`.
+- Source: `src/backend/`, `src/frontend/`, `docker-compose.yml`, and `README.md`.
 
 ## Risks and deferred work
 

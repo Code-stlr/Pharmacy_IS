@@ -1,0 +1,7 @@
+[
+  {"name": "Penicillin", "ingredient_keyword": "penicillin"},
+  {"name": "Aspirin", "ingredient_keyword": "acetylsalicylic"},
+  {"name": "Ibuprofen", "ingredient_keyword": "ibuprofen"},
+  {"name": "Lactose", "ingredient_keyword": "lactose"},
+  {"name": "Sulfonamides", "ingredient_keyword": "sulfa"}
+]

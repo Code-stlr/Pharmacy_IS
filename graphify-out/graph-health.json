@@ -111,7 +111,7 @@
         "uses"
       ],
       "source_files": [
-        "backend/pharmacy/admin_api.py"
+        "src/backend/pharmacy/admin_api.py"
       ],
       "source_locations": [
         "L123"
@@ -129,7 +129,7 @@
         "indirect_call"
       ],
       "source_files": [
-        "backend/pharmacy/test_workflows.py"
+        "src/backend/pharmacy/test_workflows.py"
       ],
       "source_locations": [
         "L170",
@@ -149,7 +149,7 @@
         "contains"
       ],
       "source_files": [
-        "frontend/e2e/admin.spec.ts"
+        "src/frontend/e2e/admin.spec.ts"
       ],
       "source_locations": [
         "L20",
@@ -169,7 +169,7 @@
         "contains"
       ],
       "source_files": [
-        "frontend/src/AdminPanel.tsx"
+        "src/frontend/src/AdminPanel.tsx"
       ],
       "source_locations": [
         "L174",
@@ -189,7 +189,7 @@
         "contains"
       ],
       "source_files": [
-        "frontend/src/AdminPanel.tsx"
+        "src/frontend/src/AdminPanel.tsx"
       ],
       "source_locations": [
         "L201",

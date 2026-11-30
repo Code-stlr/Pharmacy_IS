@@ -8,4 +8,4 @@ Patients register with verified email, recover access, choose a preferred branch
 
 Rx dispensing checks patient, medication, prescription state, dates, remaining authorized quantity, branch stock and ingredient-keyword allergy conflicts. OTC dispensing omits the prescription line. Rejections roll back stock/history changes. The keyword check is an educational rule, not clinical decision support.
 
-Sources: `backend/config/urls.py`, `backend/pharmacy/api.py`, `admin_api.py`, `branches.py`, `services.py`, `account_views.py`, `neon_account_views.py` and the React screens. [Editable SVG](use-cases.svg).
+Sources: `src/backend/config/urls.py`, `src/backend/pharmacy/api.py`, `admin_api.py`, `branches.py`, `services.py`, `account_views.py`, `neon_account_views.py` and the React screens. [Editable SVG](use-cases.svg).

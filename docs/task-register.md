@@ -38,7 +38,7 @@ All rows below completed **2026-11-08** by **Ehsan-directed, Codex-assisted work
 | DOC-01 | Requirements, analysis, UML/ERD, wireframes, AI disclosure and course artifacts | Weeks 1–3, 7–8 | Done | `d710d15`; [requirements](requirements.md) and internal course artifacts. Human approval/review remains below. |
 | QA-01 | Reproducible isolated acceptance stack and local demo runbook | Verification roadmap | Done | `d710d15`, `a0c9548`; [test workflow](../scripts/verify.ps1): 52 tests plus 21 backend subtests |
 | ADMIN-01 | Protected admin route, user/reference CRUD, confirmation and history protection | Week 11 | Done | `a0c9548`; admin API/browser tests; [admin guide](application.md#admin-panel) |
-| UI-02 | Responsive workspace redesign, real overview and reviewed screenshots | Frontend improvement | Done | `a0c9548`; [frontend source](../frontend/src/Dashboard.tsx); detailed visual review retained privately |
+| UI-02 | Responsive workspace redesign, real overview and reviewed screenshots | Frontend improvement | Done | `a0c9548`; [frontend source](../src/frontend/src/Dashboard.tsx); detailed visual review retained privately |
 | REVIEW-01 | Review all milestone work for main integration and rerun full acceptance | Repository integration | Done | Reviewed baseline `63c4572`; merge commit `803debe`; detailed integration review retained privately; Codex review under Ehsan's direction, not independent teammate review |
 
 ## November 15–16 updates

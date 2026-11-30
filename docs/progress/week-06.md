@@ -8,7 +8,7 @@ Core workflow, as defined in semester_mvp_project_plan.md.
 
 ## Actual evidence now available
 
-- `../../backend/pharmacy/services.py`
+- `../../src/backend/pharmacy/services.py`
 - `application.md`
 
 Rx/OTC dispensing updates PostgreSQL stock and transaction history atomically; seed and browser evidence exist.
