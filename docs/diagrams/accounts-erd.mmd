@@ -1,0 +1,63 @@
+erDiagram
+ direction LR
+ User ||--o| NeonIdentity : linked_by
+ User ||--o| UserBranch : assigned_by
+ Branch ||--o{ UserBranch : employs
+ User o|--o| Patient : optional_login
+ Branch o|--o{ Patient : preferred_by
+ Patient ||--o{ PatientAllergy : has
+ Allergy ||--o{ PatientAllergy : selected_in
+ Patient o|--o{ PatientAccessLog : audited
+ User o|--o{ PatientAccessLog : acts
+ Branch ||--o{ PatientAccessLog : context
+ User {
+  int id PK
+  string username UK
+ }
+ NeonIdentity {
+  bigint id PK
+  int user_id FK,UK
+  string subject UK "managed identity ID, logical link"
+ }
+ UserBranch {
+  bigint id PK
+  int user_id FK,UK
+  bigint branch_id FK
+ }
+ Branch {
+  bigint id PK
+  string code UK
+  string address
+  decimal latitude
+  decimal longitude
+ }
+ Patient {
+  bigint id PK
+  int user_id FK,UK "nullable"
+  bigint preferred_branch_id FK "nullable"
+ }
+ PatientAllergy {
+  bigint id PK
+  bigint patient_id FK
+  bigint allergy_id FK
+ }
+ Allergy {
+  bigint id PK
+  string name UK
+  string ingredient_keyword
+ }
+ PatientAccessLog {
+  bigint id PK
+  bigint patient_id FK "nullable after deletion"
+  int actor_id FK "nullable after deletion"
+  bigint branch_id FK
+  bigint patient_record_id "historical ID"
+  bigint actor_user_id "historical ID"
+  string action
+ }
+ AuthRateLimit {
+  bigint id PK
+  string key UK
+  int attempts
+  float expires_at
+ }

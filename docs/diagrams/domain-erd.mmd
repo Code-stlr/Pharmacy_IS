@@ -1,0 +1,76 @@
+erDiagram
+ direction LR
+ Category ||--o{ Medication : classifies
+ Medication ||--o{ DrugBatch : stocked_as
+ Supplier ||--o{ DrugBatch : supplies
+ Branch ||--o{ DrugBatch : holds
+ Patient ||--o{ Prescription : receives
+ Doctor ||--o{ Prescription : issues
+ Prescription ||--o{ PrescriptionLine : contains
+ Medication ||--o{ PrescriptionLine : prescribed
+ Patient ||--o{ DispensingTransaction : receives
+ User ||--o{ DispensingTransaction : records
+ DrugBatch ||--o{ DispensingTransaction : supplies
+ PrescriptionLine o|--o{ DispensingTransaction : authorizes
+ Category {
+  bigint id PK
+  string name UK
+ }
+ Medication {
+  bigint id PK
+  bigint category_id FK
+  string name
+  string active_ingredient
+  boolean requires_prescription
+ }
+ Supplier {
+  bigint id PK
+  string name UK
+ }
+ Branch {
+  bigint id PK
+  string code UK
+ }
+ DrugBatch {
+  bigint id PK
+  bigint branch_id FK
+  bigint medication_id FK
+  bigint supplier_id FK
+  string lot_number
+  int stock_quantity
+  date expires_on
+  decimal unit_price
+ }
+ Patient {
+  bigint id PK
+  string reference UK
+ }
+ Doctor {
+  bigint id PK
+  string license_number UK
+ }
+ Prescription {
+  bigint id PK
+  bigint patient_id FK
+  bigint doctor_id FK
+  string status
+ }
+ PrescriptionLine {
+  bigint id PK
+  bigint prescription_id FK
+  bigint medication_id FK
+  int quantity_prescribed
+ }
+ User {
+  int id PK
+  string username UK
+ }
+ DispensingTransaction {
+  bigint id PK
+  bigint patient_id FK
+  int pharmacist_id FK
+  bigint batch_id FK
+  bigint prescription_line_id FK "nullable for OTC"
+  int quantity
+  decimal unit_price
+ }

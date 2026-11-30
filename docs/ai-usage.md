@@ -1,5 +1,7 @@
 # AI assistance and student verification
 
+For the updated end-term disclosure and current evidence links, see [AI_USAGE.md](../AI_USAGE.md). The notes below preserve the original 8 November record; Ehsan subsequently confirmed his personal review on 30 November.
+
 Recorded 2026-11-08. This disclosure supports the semester plan's responsible-AI evidence requirement; the exact course policy wording still needs verification by the team.
 
 ## Generated with Codex assistance
