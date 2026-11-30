@@ -186,7 +186,10 @@ class LineSerializer(ValidatedModelSerializer):
     remaining = serializers.SerializerMethodField()
     medication_name = serializers.CharField(source="medication.name", read_only=True)
     def get_remaining(self, obj) -> int:
-        return obj.quantity_prescribed - (obj.dispensings.aggregate(total=Sum("quantity"))["total"] or 0)
+        dispensed = getattr(obj, "dispensed_quantity", None)
+        if dispensed is None:
+            dispensed = obj.dispensings.aggregate(total=Sum("quantity"))["total"] or 0
+        return obj.quantity_prescribed - dispensed
     def validate(self, attrs):
         # The parent prescription is attached inside the atomic create operation.
         if attrs["quantity_prescribed"] <= 0:

@@ -190,7 +190,7 @@ export default function AdminPanel({
       >
         <DialogTitle>{t("deleteTitle")}</DialogTitle>
         <DialogContent>
-          <p>{t("deleteDescription")}</p>
+          <p>{t(tab === "users" ? "deleteUserDescription" : "deleteDescription")}</p>
           <strong>
             {deleting?.username ||
               deleting?.name ||

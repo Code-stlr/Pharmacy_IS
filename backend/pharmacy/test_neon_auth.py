@@ -10,9 +10,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
-from .models import Branch, NeonIdentity, Patient
+from .models import Allergy, Branch, Doctor, Medication, Category, NeonIdentity, Patient, Prescription, PrescriptionLine
 
 
 @override_settings(NEON_AUTH_URL="https://auth.example.test/neondb/auth", NEON_AUTH_ISSUER="", NEON_AUTH_AUDIENCE="")
@@ -26,7 +27,10 @@ class NeonAuthTests(TestCase):
                 id uuid PRIMARY KEY, email text, name text, "emailVerified" boolean,
                 banned boolean DEFAULT false, "banExpires" timestamptz)''')
             cursor.execute('''CREATE TABLE neon_auth.session (
-                id uuid PRIMARY KEY, "userId" uuid, "expiresAt" timestamptz)''')
+                id uuid PRIMARY KEY, "userId" uuid REFERENCES neon_auth."user"(id) ON DELETE CASCADE,
+                "expiresAt" timestamptz, "createdAt" timestamptz DEFAULT CURRENT_TIMESTAMP)''')
+            cursor.execute('''CREATE TABLE neon_auth.account (
+                id uuid PRIMARY KEY, "userId" uuid REFERENCES neon_auth."user"(id) ON DELETE CASCADE)''')
         cls.branch = Branch.objects.get_or_create(code="MAIN", defaults={"name": "Main"})[0]
         cls.legacy = get_user_model().objects.create_user(username="old_staff", password="Legacy-strong-5938!")
         cls.legacy.groups.add(Group.objects.get_or_create(name="Admin")[0])
@@ -37,7 +41,7 @@ class NeonAuthTests(TestCase):
         with connection.cursor() as cursor:
             cursor.execute('INSERT INTO neon_auth."user" (id,email,name,"emailVerified") VALUES (%s,%s,%s,true)',
                            [self.subject, "verified@example.test", "Verified Test"])
-            cursor.execute('INSERT INTO neon_auth.session VALUES (%s,%s,CURRENT_TIMESTAMP + INTERVAL \'1 day\')',
+            cursor.execute('INSERT INTO neon_auth.session (id,"userId","expiresAt") VALUES (%s,%s,CURRENT_TIMESTAMP + INTERVAL \'1 day\')',
                            [self.session_id, self.subject])
         self.jwks = patch("pharmacy.neon_auth.jwks_client", return_value=SimpleNamespace(
             get_signing_key_from_jwt=lambda _: SimpleNamespace(key=self.key.public_key())))
@@ -141,3 +145,167 @@ class NeonAuthTests(TestCase):
         self.assertEqual(self.client.patch("/api/auth/me/", {"email": "other@example.test"}).status_code, 400)
         response = self.client.patch(f"/api/admin/users/{self.legacy.pk}/", {"password": "New-strong-5938!"})
         self.assertEqual(response.status_code, 400)
+
+    def test_signup_email_check_includes_managed_unlinked_unverified_and_legacy_users(self):
+        client = APIClient()
+        for email, expected in ((" VERIFIED@EXAMPLE.TEST ", {"exists": True, "verified": True}),
+                                ("new@example.test", {"exists": False, "verified": False})):
+            result = client.post("/api/auth/email-status/", {"email": email})
+            self.assertEqual(result.status_code, 200)
+            self.assertEqual(result.data, expected)
+        with connection.cursor() as cursor:
+            cursor.execute('UPDATE neon_auth."user" SET "emailVerified"=false')
+        self.assertEqual(client.post("/api/auth/email-status/", {"email": "verified@example.test"}).data,
+                         {"exists": True, "verified": False})
+        self.legacy.email = "legacy@example.test"
+        self.legacy.save()
+        self.assertTrue(client.post("/api/auth/email-status/", {"email": "LEGACY@example.test"}).data["exists"])
+        self.assertEqual(client.post("/api/auth/email-status/", {"email": "invalid"}).status_code, 400)
+        self.assertFalse(NeonIdentity.objects.exists())
+        csrf_client = APIClient(enforce_csrf_checks=True)
+        self.assertEqual(csrf_client.post("/api/auth/email-status/", {"email": "verified@example.test"}).status_code, 403)
+
+    def test_signup_lookup_is_rate_limited(self):
+        client = APIClient()
+        for _ in range(20):
+            self.assertEqual(client.post("/api/auth/email-status/", {"email": "new@example.test"}).status_code, 200)
+        self.assertEqual(client.post("/api/auth/email-status/", {"email": "other@example.test"}).status_code, 429)
+
+    def test_patient_can_delete_only_own_login_with_sessions_revoked_and_history_preserved(self):
+        self.complete()
+        user = NeonIdentity.objects.get().user
+        patient = Patient.objects.get(user=user)
+        doctor = Doctor.objects.create(full_name="Test Doctor", license_number="TEST-DEL")
+        prescription = Prescription.objects.create(reference="KEEP", patient=patient, doctor=doctor, issued_on="2026-01-01", valid_until="2026-12-31")
+        with connection.cursor() as cursor:
+            cursor.execute('INSERT INTO neon_auth.account VALUES (%s,%s)', [uuid4(), self.subject])
+            cursor.execute('INSERT INTO neon_auth.session (id,"userId","expiresAt") VALUES (%s,%s,CURRENT_TIMESTAMP + INTERVAL \'1 day\')', [uuid4(), self.subject])
+        self.assertEqual(self.client.delete("/api/auth/account/", {"confirmation": "wrong@example.test"}, format="json").status_code, 400)
+        self.assertEqual(self.client.delete("/api/auth/account/", {"confirmation": user.email, "user_id": self.legacy.pk}, format="json").status_code, 204)
+        self.assertFalse(get_user_model().objects.filter(pk=user.pk).exists())
+        self.assertTrue(get_user_model().objects.filter(pk=self.legacy.pk).exists())
+        patient.refresh_from_db()
+        self.assertIsNone(patient.user_id)
+        self.assertTrue(Prescription.objects.filter(pk=prescription.pk, patient=patient).exists())
+        self.assertFalse(NeonIdentity.objects.filter(subject=self.subject).exists())
+        with connection.cursor() as cursor:
+            for table in ('"user"', 'session', 'account'):
+                cursor.execute('SELECT count(*) FROM neon_auth.' + table)
+                self.assertEqual(cursor.fetchone()[0], 0)
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 401)
+        self.assertFalse(APIClient().post("/api/auth/email-status/", {"email": user.email}).data["exists"])
+
+    def test_patient_deletion_requires_authentication_csrf_and_recent_sign_in(self):
+        self.complete()
+        self.assertEqual(APIClient().delete("/api/auth/account/", {}).status_code, 401)
+        csrf_client = APIClient(enforce_csrf_checks=True)
+        csrf_client.credentials(HTTP_AUTHORIZATION="Bearer " + self.token, HTTP_X_NEON_SESSION=self.session_id)
+        self.assertEqual(csrf_client.delete("/api/auth/account/", {"confirmation": "verified@example.test"}).status_code, 403)
+        with connection.cursor() as cursor:
+            cursor.execute('UPDATE neon_auth.session SET "createdAt"=CURRENT_TIMESTAMP - INTERVAL \'16 minutes\'')
+        response = self.client.delete("/api/auth/account/", {"confirmation": "verified@example.test"}, format="json")
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["code"], "delete_recent_login_required")
+        self.assertTrue(NeonIdentity.objects.exists())
+
+    def test_staff_cannot_delete_themselves_and_failed_deletion_rolls_back(self):
+        from django.db.models.deletion import ProtectedError
+        self.complete()
+        user = NeonIdentity.objects.get().user
+        for group in ("Admin", "Pharmacist"):
+            user.groups.add(Group.objects.get_or_create(name=group)[0])
+            self.assertEqual(self.client.delete("/api/auth/account/", {"confirmation": user.email}).status_code, 403)
+            user.groups.remove(Group.objects.get(name=group))
+        with patch.object(get_user_model(), "delete", side_effect=ProtectedError("History", [])):
+            self.assertEqual(self.client.delete("/api/auth/account/", {"confirmation": user.email}).status_code, 409)
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
+
+    @override_settings(NEON_AUTH_URL="")
+    def test_legacy_patient_deletion_requires_password_and_preserves_patient_record(self):
+        self.legacy.groups.set([Group.objects.get_or_create(name="Patient")[0]])
+        patient = Patient.objects.create(reference="KEEP-LOCAL", user=self.legacy, full_name="Local Patient", date_of_birth="2000-01-01")
+        self.client.credentials()
+        self.client.force_login(self.legacy)
+        payload = {"confirmation": self.legacy.username, "password": "wrong"}
+        self.assertEqual(self.client.delete("/api/auth/account/", payload).status_code, 400)
+        payload["password"] = "Legacy-strong-5938!"
+        self.assertEqual(self.client.delete("/api/auth/account/", payload).status_code, 204)
+        patient.refresh_from_db()
+        self.assertIsNone(patient.user_id)
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 403)
+
+    def admin_deletion_target(self):
+        self.complete()
+        caller = NeonIdentity.objects.get(subject=self.subject).user
+        caller.groups.add(Group.objects.get_or_create(name="Admin")[0])
+        target = get_user_model().objects.create_user(username="delete-target", email="different-local@example.test")
+        target.groups.add(Group.objects.get_or_create(name="Patient")[0])
+        subject = str(uuid4())
+        with connection.cursor() as cursor:
+            cursor.execute('INSERT INTO neon_auth."user" (id,email,name,"emailVerified") VALUES (%s,%s,%s,true)', [subject, "delete-target@example.test", "Delete Target"])
+            cursor.execute('INSERT INTO neon_auth.session (id,"userId","expiresAt") VALUES (%s,%s,CURRENT_TIMESTAMP + INTERVAL \'1 day\')', [uuid4(), subject])
+            cursor.execute('INSERT INTO neon_auth.account VALUES (%s,%s)', [uuid4(), subject])
+        NeonIdentity.objects.create(user=target, subject=subject)
+        return target, subject
+
+    def test_admin_deletion_removes_mapped_login_and_sessions_and_releases_email(self):
+        target, subject = self.admin_deletion_target()
+        self.assertEqual(self.client.delete(f"/api/admin/users/{target.pk}/").status_code, 204)
+        self.assertFalse(get_user_model().objects.filter(pk=target.pk).exists())
+        self.assertFalse(NeonIdentity.objects.filter(subject=subject).exists())
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT count(*) FROM neon_auth."user" WHERE id=%s', [subject])
+            self.assertEqual(cursor.fetchone()[0], 0)
+            for table in ("session", "account"):
+                cursor.execute(f'SELECT count(*) FROM neon_auth.{table} WHERE "userId"=%s', [subject])
+                self.assertEqual(cursor.fetchone()[0], 0)
+        result = APIClient().post("/api/auth/email-status/", {"email": "delete-target@example.test"})
+        self.assertEqual(result.data, {"exists": False, "verified": False})
+        self.assertEqual(self.client.get("/api/auth/me/").status_code, 200)
+
+    def test_admin_protected_and_failed_deletion_preserve_both_accounts(self):
+        from django.db.models.deletion import ProtectedError
+        target, subject = self.admin_deletion_target()
+        patient = Patient.objects.create(reference="PROTECTED-DELETE", user=target, full_name="Protected", date_of_birth="2000-01-01")
+        self.assertEqual(self.client.delete(f"/api/admin/users/{target.pk}/").status_code, 409)
+        patient.delete()
+        with patch.object(get_user_model(), "delete", side_effect=ProtectedError("History", [])):
+            self.assertEqual(self.client.delete(f"/api/admin/users/{target.pk}/").status_code, 409)
+        self.assertTrue(NeonIdentity.objects.filter(subject=subject, user=target).exists())
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT count(*) FROM neon_auth.session WHERE "userId"=%s', [subject])
+            self.assertEqual(cursor.fetchone()[0], 1)
+        caller = NeonIdentity.objects.get(subject=self.subject).user
+        caller.groups.set([Group.objects.get(name="Patient")])
+        self.assertEqual(self.client.delete(f"/api/admin/users/{target.pk}/").status_code, 403)
+
+    def test_admin_never_deletes_an_unlinked_managed_identity_by_email(self):
+        target, subject = self.admin_deletion_target()
+        NeonIdentity.objects.filter(user=target).delete()
+        target.email = "delete-target@example.test"
+        target.save()
+        self.assertEqual(self.client.delete(f"/api/admin/users/{target.pk}/").status_code, 204)
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT count(*) FROM neon_auth."user" WHERE id=%s', [subject])
+            self.assertEqual(cursor.fetchone()[0], 1)
+
+    def test_list_queries_do_not_grow_with_each_patient_or_prescription_line(self):
+        self.complete()
+        user = NeonIdentity.objects.get().user
+        user.groups.add(Group.objects.get_or_create(name="Admin")[0])
+        doctor = Doctor.objects.create(full_name="Query Doctor", license_number="QUERY")
+        category = Category.objects.create(name="Query category")
+        medication = Medication.objects.create(category=category, name="Sample", strength="10mg", dosage_form="tablet", active_ingredient="sample", unit="tablet")
+        allergy = Allergy.objects.create(name="Query allergy")
+        for index in range(8):
+            patient = Patient.objects.create(reference=f"QUERY-{index}", full_name="Query Patient", date_of_birth="2000-01-01")
+            patient.allergies.add(allergy)
+            prescription = Prescription.objects.create(reference=f"RX-{index}", patient=patient, doctor=doctor, issued_on="2026-01-01", valid_until="2026-12-31")
+            PrescriptionLine.objects.create(prescription=prescription, medication=medication, quantity_prescribed=10, directions="Test")
+        for endpoint in ("patients", "prescriptions"):
+            with CaptureQueriesContext(connection) as queries:
+                response = self.client.get(f"/api/{endpoint}/")
+            self.assertEqual(response.status_code, 200)
+            self.assertLessEqual(len(queries), 12, [query["sql"] for query in queries])
+            if endpoint == "prescriptions":
+                self.assertTrue(all(record["lines"][0]["remaining"] == 10 for record in response.data))

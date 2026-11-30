@@ -16,6 +16,8 @@ import NeonAuthPage from "./NeonAuthPage";
 import { authConfiguration, signOutNeon } from "./neon";
 import BranchSelect from "./BranchSelect";
 import ChangePassword from "./ChangePassword";
+import DeleteAccount from "./DeleteAccount";
+import { resources } from "./resources";
 
 const endpoints = [
   "patients",
@@ -45,6 +47,7 @@ export default function App() {
   const [neonEnabled, setNeonEnabled] = useState<boolean | null>(null);
   const [registrationBranch, setRegistrationBranch] = useState<number | "">("");
   const [changingPassword, setChangingPassword] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [user, setUser] = useState<User | null>(null),
     [checking, setChecking] = useState(true),
     [registering, setRegistering] = useState(false),
@@ -71,6 +74,16 @@ export default function App() {
   const staff = user?.role === "Admin" || user?.role === "Pharmacist";
   const branchId = user?.active_branch?.id;
   const staffBranchId = staff ? branchId : undefined;
+  // Fetch dashboard inputs or form relations, rather than every resource on every screen.
+  const dataKeys = [...new Set([
+    ...(page === "overview" ? (staff ? ["patients", "medications", "batches", "prescriptions", "dispensings"] : ["patients", "prescriptions", "dispensings"])
+      : page === "admin" ? endpoints
+      : page === "dispense" ? ["patients", "batches", "prescriptions"]
+      : page === "stock" ? ["patients", "stock"]
+      : page === "medications" ? ["categories"] : []),
+    ...(form ? (resources[form.resource] || []).map((field) => field.relation).filter((key): key is string => Boolean(key) && key !== "branches" && key !== "lines") : []),
+    ...(form?.resource === "prescriptions" ? ["medications"] : []),
+  ])].join(",");
   const workspaceApi = useCallback<typeof api>(
     (path, method, payload) => api(path, method, payload, staffBranchId),
     [staffBranchId],
@@ -128,10 +141,11 @@ export default function App() {
   useEffect(() => {
     if (!user || sessionAction) return;
     let active = true;
-    setBusy(true);
-    Promise.all(endpoints.map(async (key) => [key, await workspaceApi(key + "/")]))
+    const keys = dataKeys ? dataKeys.split(",") : [];
+    setBusy(keys.length > 0);
+    Promise.all(keys.map(async (key) => [key, await workspaceApi(key + "/")]))
       .then((entries) => {
-        if (active) setData(Object.fromEntries(entries));
+        if (active) setData((current) => ({ ...current, ...Object.fromEntries(entries) }));
       })
       .catch((e) => {
         if (active) showError(e);
@@ -142,7 +156,7 @@ export default function App() {
     return () => {
       active = false;
     };
-  }, [user?.id, workspaceApi, sessionAction, revision]);
+  }, [user?.id, workspaceApi, sessionAction, revision, dataKeys]);
   useEffect(() => {
     if (!user || sessionAction || !endpoints.includes(page)) return;
     let active = true;
@@ -229,6 +243,7 @@ export default function App() {
   }
   function clearWorkspace() {
     setChangingPassword(false);
+    setDeletingAccount(false);
     setData({});
     setRows([]);
     setForm(null);
@@ -494,6 +509,7 @@ export default function App() {
           </Button>
           {user.role === "Patient" && <Button sx={{ ml: 2 }} variant="outlined" onClick={() => setForm({ resource: "branchPreference", record: { id: user.id, preferred_branch: user.active_branch?.id ?? "" } })}>{t("branchPreference")}</Button>}
           {neonEnabled && staff && <Button sx={{ ml: 2 }} variant="outlined" onClick={() => setChangingPassword(true)}>{t("changePassword")}</Button>}
+          {user.role === "Patient" && <Button sx={{ ml: 2 }} color="error" variant="outlined" onClick={() => setDeletingAccount(true)}>{t("deleteMyAccount")}</Button>}
         </section>
       </>
     ) : page === "dispense" ? (
@@ -691,6 +707,12 @@ export default function App() {
           onAllergyAdded={() => setRevision((x) => x + 1)}
         />
       )}
+      {!sessionAction && deletingAccount && user.role === "Patient" && <DeleteAccount confirmation={neonEnabled ? user.email : user.username} managed={Boolean(neonEnabled)} onClose={() => setDeletingAccount(false)} onDeleted={() => {
+        sessionVersion.current += 1;
+        clearWorkspace(); setUser(null); setMessage("");
+        // Replacing the document clears the SDK's in-memory identity after server-side revocation.
+        window.location.replace("/login?account=deleted");
+      }} />}
       {!sessionAction && patientHistory !== null && (
         <PatientHistory
           patientId={patientHistory}

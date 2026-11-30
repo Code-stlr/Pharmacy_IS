@@ -33,7 +33,7 @@ export async function api(
   }
 
   try {
-    Object.assign(headers, await neonHeaders());
+    if (path !== "auth/email-status/") Object.assign(headers, await neonHeaders());
     if (method !== "GET") {
       const csrfRes = await fetch("/api/auth/csrf/", {
         credentials: "same-origin",

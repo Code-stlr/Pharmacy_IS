@@ -68,7 +68,7 @@ class NeonAuthentication(SessionAuthentication):
         if not get_authorization_header(request):
             return None
         principal = verified_identity(request)
-        mapping = NeonIdentity.objects.select_related("user").filter(subject=principal["subject"]).first()
+        mapping = NeonIdentity.objects.select_related("user").prefetch_related("user__groups").filter(subject=principal["subject"]).first()
         if not mapping:
             raise AuthenticationFailed({"code": "account_setup_required"})
         if not mapping.user.is_active:

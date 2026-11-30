@@ -92,6 +92,23 @@ test("all dictionaries have identical keys and no empty values", () => {
   }
 });
 
+test.each(["Patient", "Pharmacist", "Admin"])("only patients see account deletion on the %s profile", async (role) => {
+  const fetchApi = vi.fn(async (url: string) => response(url.endsWith("auth/me/")
+    ? { id: 9, username: "profile-user", first_name: "Profile", last_name: "", email: "patient@example.test", role, active_branch: null }
+    : []));
+  vi.stubGlobal("fetch", fetchApi);
+  render(<MemoryRouter initialEntries={["/profile"]}><App /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Profile" });
+  if (role === "Patient") {
+    fireEvent.click(screen.getByRole("button", { name: "Delete my account" }));
+    expect(screen.getByRole("dialog", { name: "Delete my account" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  } else {
+    expect(screen.queryByRole("button", { name: "Delete my account" })).not.toBeInTheDocument();
+  }
+  expect(fetchApi.mock.calls.some(([url]) => /\/(patients|batches|stock|prescriptions|dispensings)\//.test(url))).toBe(false);
+});
+
 const mainBranch = { id: 1, code: "MAIN", name: "Main Branch", is_active: true };
 const northBranch = { id: 2, code: "NORTH", name: "North Branch", is_active: true };
 const staffUser = { id: 1, username: "staff", first_name: "", last_name: "", email: "" };

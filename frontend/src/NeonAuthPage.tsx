@@ -16,15 +16,16 @@ export default function NeonAuthPage({ onAuthenticated }: { onAuthenticated: (us
   const mode: Mode = modes.includes(route) ? route : "login";
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false), [checking, setChecking] = useState(true);
-  const [error, setError] = useState(new URLSearchParams(location.search).has("error") ? t("googleSignInFailed") : ""), [notice, setNotice] = useState("");
+  const [error, setError] = useState(new URLSearchParams(location.search).has("error") ? t("googleSignInFailed") : ""), [notice, setNotice] = useState(new URLSearchParams(location.search).get("account") === "deleted" ? t("accountDeleted") : "");
   const [cooldown, setCooldown] = useState(0), [branches, setBranches] = useState<Branch[]>([]);
   const [preferredBranch, setPreferredBranch] = useState<number | "">("");
   const [passwordMismatch, setPasswordMismatch] = useState(false);
+  const [existingEmail, setExistingEmail] = useState<"verified" | "unverified" | null>(null);
 
   function showError(value: unknown) {
     setError(value instanceof ApiError ? t(value.code, { defaultValue: t("error") }) : value instanceof Error ? value.message : t("error"));
   }
-  function go(next: Mode) { setError(""); setNotice(""); setPasswordMismatch(false); navigate("/" + next); }
+  function go(next: Mode) { setError(""); setNotice(""); setPasswordMismatch(false); setExistingEmail(null); navigate("/" + next); }
   async function openWorkspace() {
     try { onAuthenticated(await api("auth/me/")); }
     catch (value) {
@@ -89,7 +90,15 @@ export default function NeonAuthPage({ onAuthenticated }: { onAuthenticated: (us
         return;
       }
       if (mode === "register") {
-        const result = await auth.signUp.email({ email, password: String(data.password), name: String(data.full_name) });
+        const normalizedEmail = email.trim().toLowerCase();
+        setEmail(normalizedEmail);
+        const status = await api("auth/email-status/", "POST", { email: normalizedEmail });
+        if (status.exists) {
+          setExistingEmail(status.verified ? "verified" : "unverified");
+          setError(t(status.verified ? "emailAlreadyRegistered" : "emailVerificationPending"));
+          return;
+        }
+        const result = await auth.signUp.email({ email: normalizedEmail, password: String(data.password), name: String(data.full_name) });
         if (result.error) throw new Error(result.error.message);
         go("verify-email"); setCooldown(60); setNotice(t("verificationSent"));
       } else if (mode === "login") {
@@ -136,10 +145,11 @@ export default function NeonAuthPage({ onAuthenticated }: { onAuthenticated: (us
         {mode === "register" && <p>{t("createAccountHelp")}</p>}
         {checking && <p role="status">{t("loading")}</p>}
         {error && <Alert severity="error">{error}</Alert>}
+        {mode === "register" && existingEmail && <Button disabled={busy} onClick={() => go(existingEmail === "verified" ? "forgot-password" : "verify-email")}>{t(existingEmail === "verified" ? "forgotPassword" : "verifyEmail")}</Button>}
         {notice && <Alert severity="success" role="status">{notice}</Alert>}
         {mode === "verify-email" && <p>{t("verificationHelp")}</p>}
         {setup && <p>{t("accountSetupHelp")}</p>}
-        {!setup && <TextField label={t("email")} name="email" type="email" autoComplete="email" required fullWidth value={email} onChange={(event) => setEmail(event.target.value)} />}
+        {!setup && <TextField label={t("email")} name="email" type="email" autoComplete="email" required fullWidth value={email} onChange={(event) => { setEmail(event.target.value); setExistingEmail(null); setError(""); }} />}
         {(mode === "register" || mode === "complete-account") && <TextField label={t("full_name")} name="full_name" autoComplete="name" required fullWidth />}
         {mode === "complete-account" && <>
           <TextField label={t("date_of_birth")} name="date_of_birth" type="date" required fullWidth slotProps={{ inputLabel: { shrink: true } }} />

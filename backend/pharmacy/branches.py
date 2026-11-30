@@ -6,11 +6,12 @@ from .models import Branch, MAIN_BRANCH_CODE, Patient, PatientAccessLog, UserBra
 def role(user):
     if not user.is_authenticated:
         return None
-    if user.is_superuser or user.groups.filter(name="Admin").exists():
+    names = {group.name for group in user.groups.all()}
+    if user.is_superuser or "Admin" in names:
         return "Admin"
-    if user.groups.filter(name="Pharmacist").exists():
+    if "Pharmacist" in names:
         return "Pharmacist"
-    if user.groups.filter(name="Patient").exists():
+    if "Patient" in names:
         return "Patient"
     return None
 

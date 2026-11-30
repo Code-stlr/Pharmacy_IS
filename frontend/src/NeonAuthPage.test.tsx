@@ -15,7 +15,7 @@ const auth = {
   emailOtp: { sendVerificationOtp: vi.fn(ok), verifyEmail: vi.fn(ok), requestPasswordReset: vi.fn(ok), resetPassword: vi.fn(ok) },
 };
 const done = vi.fn();
-beforeEach(() => { vi.clearAllMocks(); vi.mocked(neonAuth).mockResolvedValue(auth as unknown as NonNullable<Awaited<ReturnType<typeof neonAuth>>>); });
+beforeEach(() => { vi.resetAllMocks(); auth.getSession.mockResolvedValue({ data: null }); auth.signUp.email.mockImplementation(ok); auth.signIn.email.mockImplementation(ok); auth.signIn.social.mockImplementation(ok); auth.signOut.mockImplementation(ok); Object.values(auth.emailOtp).forEach((method) => method.mockImplementation(ok)); vi.mocked(api).mockResolvedValue({ exists: false, verified: false }); vi.mocked(neonAuth).mockResolvedValue(auth as unknown as NonNullable<Awaited<ReturnType<typeof neonAuth>>>); });
 afterEach(cleanup);
 async function open(path = "/login") {
   render(<MemoryRouter initialEntries={[path]}><NeonAuthPage onAuthenticated={done} /></MemoryRouter>);
@@ -23,12 +23,33 @@ async function open(path = "/login") {
 }
 function fill(label: string, value: string) { fireEvent.change(screen.getByLabelText(new RegExp(label)), { target: { value } }); }
 
-test("sign-up always opens verification and never grants workspace access", async () => {
+test("a new email is checked before signup opens verification without granting workspace access", async () => {
   await open("/register"); fill("Email", "person@example.test"); fill("Full name", "Test Person"); fill("^Password", "Strong-password-5938!"); fill("Confirm password", "Strong-password-5938!");
   fireEvent.submit(screen.getByRole("button", { name: "Create account" }).closest("form")!);
   expect(await screen.findByRole("heading", { name: "Verify your email" })).toBeInTheDocument();
-  expect(done).not.toHaveBeenCalled(); expect(api).not.toHaveBeenCalled();
+  expect(done).not.toHaveBeenCalled(); expect(api).toHaveBeenCalledWith("auth/email-status/", "POST", { email: "person@example.test" });
   expect(screen.getByRole("button", { name: /Resend in/ })).toBeDisabled();
+});
+
+test.each([true, false])("existing email (verified=%s) never creates an account or claims a code was sent", async (verified) => {
+  vi.mocked(api).mockResolvedValue({ exists: true, verified });
+  await open("/register"); fill("Email", "Person@Example.test"); fill("Full name", "Test Person"); fill("^Password", "Strong-password-5938!"); fill("Confirm password", "Strong-password-5938!");
+  fireEvent.submit(screen.getByRole("button", { name: "Create account" }).closest("form")!);
+  expect(await screen.findByRole("alert")).toHaveTextContent(verified ? "already has an account" : "not verified");
+  expect(auth.signUp.email).not.toHaveBeenCalled();
+  expect(auth.emailOtp.sendVerificationOtp).not.toHaveBeenCalled();
+  expect(screen.queryByText(/Check your inbox/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: verified ? "Forgot password?" : "Verify your email" }));
+  expect(await screen.findByRole("heading", { name: verified ? "Forgot password?" : "Verify your email" })).toBeInTheDocument();
+  expect(screen.getByLabelText(/Email/)).toHaveValue("person@example.test");
+});
+
+test("email lookup failure prevents signup and stays visible", async () => {
+  vi.mocked(api).mockRejectedValue(new ApiError("offline"));
+  await open("/register"); fill("Email", "person@example.test"); fill("Full name", "Test Person"); fill("^Password", "Strong-password-5938!"); fill("Confirm password", "Strong-password-5938!");
+  fireEvent.submit(screen.getByRole("button", { name: "Create account" }).closest("form")!);
+  expect(await screen.findByRole("alert")).toBeInTheDocument();
+  expect(auth.signUp.email).not.toHaveBeenCalled();
 });
 test("signup requires password confirmation and blocks a mismatch before account creation", async () => {
   await open("/register");

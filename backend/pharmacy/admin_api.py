@@ -12,6 +12,7 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from .api import PatientViewSet, ResourceViewSet
 from .branches import audit_patient, operating_branch, role
+from .accounts import delete_login_account
 from .models import Branch, Category, Supplier, Doctor, Medication, Patient, UserBranch
 from .serializers import BranchSerializer, CategorySerializer, SupplierSerializer, DoctorSerializer, MedicationSerializer
 
@@ -182,7 +183,7 @@ class AdminUserViewSet(viewsets.ModelViewSet):
             return Response({'code': 'protected_record'}, status=status.HTTP_409_CONFLICT)
         try:
             with transaction.atomic():
-                target.delete()
+                delete_login_account(target)
         except (ProtectedError, IntegrityError):
             return Response({'code': 'protected_record'}, status=status.HTTP_409_CONFLICT)
         return Response(status=status.HTTP_204_NO_CONTENT)

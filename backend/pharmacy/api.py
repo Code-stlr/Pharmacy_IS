@@ -11,7 +11,7 @@ from rest_framework.permissions import AllowAny, BasePermission, SAFE_METHODS
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from .branches import audit_patient, operating_branch, role
-from .models import Allergy, Branch, Category, Supplier, Doctor, Patient, Medication, DrugBatch, Prescription, DispensingTransaction
+from .models import Allergy, Branch, Category, Supplier, Doctor, Patient, Medication, DrugBatch, Prescription, PrescriptionLine, DispensingTransaction
 from .serializers import LOW_STOCK_THRESHOLD, EXPIRY_WARNING_DAYS, AllergySerializer, BranchSerializer, StockSerializer, CategorySerializer, SupplierSerializer, DoctorSerializer, PatientSerializer, MedicationSerializer, BatchSerializer, PrescriptionSerializer, DispensingSerializer
 from .services import dispense
 import logging
@@ -115,7 +115,7 @@ class ResourceViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.C
 
 
 class PatientViewSet(ResourceViewSet):
-    queryset = Patient.objects.all().order_by("reference")
+    queryset = Patient.objects.prefetch_related("allergies").order_by("reference")
     serializer_class = PatientSerializer
     search_fields = ["reference", "full_name", "phone"]
 
@@ -192,7 +192,10 @@ class PatientHistoryViewSet(ResourceViewSet):
 
 
 class PrescriptionViewSet(PatientHistoryViewSet):
-    queryset = Prescription.objects.select_related("patient").prefetch_related("lines__medication").order_by("-issued_on", "-id")
+    queryset = Prescription.objects.select_related("patient").prefetch_related(
+        Prefetch("lines", queryset=PrescriptionLine.objects.select_related("medication").annotate(
+            dispensed_quantity=Coalesce(Sum("dispensings__quantity"), 0))),
+    ).order_by("-issued_on", "-id")
     serializer_class = PrescriptionSerializer
     search_fields = ["reference", "patient__full_name", "lines__medication__name"]
     http_method_names = ["get", "post", "head", "options"]

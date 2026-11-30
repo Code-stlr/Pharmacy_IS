@@ -3,6 +3,7 @@ from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from pharmacy import api, auth, admin_api
 from pharmacy.neon_account_views import CompleteAccountView, LinkAccountView
+from pharmacy.account_views import DeleteAccountView, EmailStatusView
 from search_engine.views import metasearch
 from drf_spectacular.utils import extend_schema
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
@@ -51,6 +52,8 @@ urlpatterns = [
     path("api/auth/config/", auth_config),
     path("api/auth/login/", auth.LoginView.as_view()),
     path("api/auth/register/", auth.RegisterView.as_view()),
+    path("api/auth/email-status/", EmailStatusView.as_view()),
+    path("api/auth/account/", DeleteAccountView.as_view()),
     path("api/auth/complete/", CompleteAccountView.as_view()),
     path("api/auth/link-legacy/", LinkAccountView.as_view()),
     path("api/auth/logout/", auth.LogoutView.as_view()),
