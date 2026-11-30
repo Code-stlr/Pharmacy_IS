@@ -105,16 +105,7 @@ Captures: 30 November 2026, hosted demo, fictional training data.
 
 Docker Desktop with Linux containers and Compose v2, and Git. Images use Python 3.14, Node 24 and PostgreSQL 17.
 
-```powershell
-git clone https://github.com/Code-stlr/Pharmacy_IS.git
-cd Pharmacy_IS
-Copy-Item .env.example .env
-# In .env, replace DJANGO_SECRET_KEY and POSTGRES_PASSWORD
-# with unique local values. Keep .env out of Git.
-docker compose up --build -d --wait
-docker compose exec backend python manage.py seed_demo --full
-docker compose exec backend python manage.py create_demo_users --shared-demo
-```
+![Setup and start commands](../../docs/screenshots/endterm-setup.png)
 
 Open http://localhost:8081. These steps describe a fresh local clone with the default PostgreSQL container and legacy demo logins. Do not copy the team's private environment file. Neon email/Google sign-in needs the separate managed configuration in docs/neon-auth.md; external search providers need their own optional API keys.
 
@@ -124,19 +115,19 @@ Local demo IDs: `patient_demo`, `pharmacist_demo`, `admin_demo`. Public fictiona
 
 | Tool | Use | Checks |
 |---|---|---|
-| Codex | Architecture planning, code/migrations, translations and test drafts. | Ehsan directed scope and personally reviewed the features he committed. Automated checks cover permissions, stock rules and UI behavior. |
-| Codex | Documentation, analysis and diagrams; this report used the humanizer skill. | Checked diagrams against current models/API roles and linked claims to repository evidence. Yerdos reports selecting and running his AI-assisted RBAC scenarios. |
+| Codex | Planning, implementation, migrations, translations and test drafts. | Ehsan set the scope and reviewed his committed features. Automated checks covered permissions, stock rules and UI behavior. |
+| Codex | Analysis, documentation and diagram drafts. | Compared diagrams with models and API roles. Yerdos selected and ran his AI-assisted RBAC scenarios. |
 
-Ehsan also recalls possible brief Antigravity use, with no specific contribution identified. Other members' individual AI use is not established by their role titles. The root AI_USAGE.md records the scope and verification limits.
+Codex was the main tool. Ehsan recalls possible brief Antigravity use without a specific task identified. Details and verification limits are recorded in AI_USAGE.md.
 
 [AI_USAGE.md](../../AI_USAGE.md).
 
 | Test | Scope | Recorded result |
 |---|---|---|
-| Backend/PostgreSQL | Authorization, validation, stock transactions, concurrency, branches and account flows. | 30 Nov: 82 backend tests plus a separate legacy-deletion test passed (recorded in docs/neon-auth.md). |
-| Frontend and build | Auth states, signup checks, UI behavior and production compilation. | 30 Nov: 36 frontend tests and production build passed (docs/neon-auth.md). |
-| RBAC browser checks | Role tampering, protected routes/APIs, patient restrictions and sign-out. | Yerdos, 30 Nov: 15 passed in 17.1 s after test-session reuse (docs/rbac-edge-case-report.md). |
-| Live flows and schema | Managed login, verification/recovery/session revocation; API documentation. | Live auth checks recorded 28 Nov. Latest full schema check still reports StockRequestViewSet and StockSerializer annotations; core test passes do not imply a clean schema check. |
+| Backend / PostgreSQL | Permissions, validation, transactions, concurrency, branches and account flows. | 30 Nov: 82 tests and a separate legacy-deletion test passed. |
+| Frontend and build | Signup/auth states, UI behavior and production compilation. | 30 Nov: 36 tests and the production build passed. |
+| RBAC browser checks | Protected routes/APIs, role tampering, patient restrictions and sign-out. | Yerdos, 30 Nov: 15 tests passed in 17.1 s after reusing test sessions. |
+| Live flows and API schema | Managed login, verification, recovery, session revocation and API documentation. | 28 Nov: live authentication flows verified. The latest API schema check still reports missing annotations for the stock request and stock summary endpoints. |
 
 These are dated repository results, not a new full acceptance run. Sources: [Neon verification](../../docs/neon-auth.md), [RBAC test report](../../docs/rbac-edge-case-report.md). Read-only live captures were taken on 30 November 2026.
 
